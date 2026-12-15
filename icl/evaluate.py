@@ -36,3 +36,17 @@ def order_sensitivity(model, task, n: int, prompts: int = 500, shuffles: int = 2
         preds.append(model(x[:, perm], y[:, perm])[:, -1])
     preds = torch.stack(preds)
     return float(preds.var(0).mean() / task.dim), float(((preds - y[:, -1]) ** 2).mean() / task.dim)
+
+
+@torch.no_grad()
+def outlier_response(model, task, n: int, size: float = 10.0, prompts: int = 2000, seed: int = 11):
+    """Error on the last point when one earlier label is replaced by a wild value.
+    Returns {name: (clean error, corrupted error)} for the model and least squares."""
+    x, y, _ = task.sample(prompts, n, torch.Generator().manual_seed(seed))
+    bad = y.clone()
+    bad[:, n // 2] = size
+    out = {}
+    for name, fn in (("transformer", model), ("least squares", baselines.least_squares)):
+        clean, dirty = fn(x, y)[:, -1], fn(x, bad)[:, -1]
+        out[name] = (float(((clean - y[:, -1]) ** 2).mean() / task.dim), float(((dirty - y[:, -1]) ** 2).mean() / task.dim))
+    return out
