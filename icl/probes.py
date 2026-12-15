@@ -37,3 +37,18 @@ def weight_probe(model, task, n: int, train_prompts: int = 4000, test_prompts: i
             row.append(r_squared(probe(h_te[:, 2 * i + offset]), w_te))
         out.append(row)
     return out
+
+
+@torch.no_grad()
+def attention_to_labels(model, task, n: int, prompts: int = 500, seed: int = 5):
+    """For each layer: of the attention paid by x positions, the share that goes to y tokens."""
+    x, y, _ = task.sample(prompts, n, torch.Generator().manual_seed(seed))
+    tokens = model.interleave(x, y)
+    h = model.read_in(tokens) + model.position[: tokens.shape[1]]
+    shares = []
+    for block in model.blocks:
+        _, weights = block.attention(block.norm1(h), return_weights=True)
+        from_x = weights[:, :, 2::2, :]                       # x positions after the first
+        shares.append(float(from_x[..., 1::2].sum(-1).mean()))
+        h = block(h)
+    return shares
