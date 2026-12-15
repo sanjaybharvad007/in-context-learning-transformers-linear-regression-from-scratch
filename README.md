@@ -58,3 +58,51 @@ Everything is at toy scale: five dimensions, twelve examples, models of 50,000 t
 | 11 | **A curriculum did not help** at this size: final error 0.058 with, 0.030 without. | §5.7 |
 
 ---
+
+## 2. The setup
+
+**A prompt.** Draw `w` with standard normal entries in 5 dimensions. Draw 12 inputs `x`, also standard normal. Set `y = w·x`, optionally plus noise. The prompt is the sequence
+
+    x₁, y₁, x₂, y₂, …, x₁₂, y₁₂
+
+of 24 tokens. Each `x` is a 5-vector; each `y` is written into the first coordinate of a 5-vector of zeros.
+
+**The model.** A decoder-only transformer: a linear layer into the residual stream, learned position embeddings, blocks of causal self-attention and a 4×-wide MLP with pre-layer-norm, and a linear read-out. At the position of each `xᵢ` it outputs a prediction of `yᵢ`. The causal mask means that prediction can use `x₁, y₁, …, xᵢ₋₁, yᵢ₋₁, xᵢ` and nothing else.
+
+**Training.** Every step draws 64 new prompts (new `w`, new `x`). The loss is the squared error at all 12 positions. No function is ever seen twice, so nothing can be memorised unless the pool of functions is deliberately made finite (§5.5). AdamW, learning rate 0.001 with warm-up and cosine decay, gradient clipping.
+
+**Measuring.** Error is reported per position: entry `k` is the squared error of the prediction made after seeing `k` examples, averaged over 8,000 test prompts, and divided by 5, the error of always answering zero. So 1.0 means "learned nothing" and 0 means exact.
+
+---
+
+## 3. The learners it is compared with
+
+All receive the same prefix of examples the transformer sees.
+
+| Learner | What it does | Why it is here |
+|---|---|---|
+| Least squares | minimum-norm solution of the examples | optimal without noise; exact from 5 examples |
+| Ridge regression | least squares with an L2 penalty | with penalty = noise variance, the Bayes-optimal predictor |
+| 1 gradient step | `w = η · mean(yᵢ xᵢ)`, step size tuned | what the simplest attention mechanism can compute |
+| 5 gradient steps | gradient descent from zero | a model partway between the two above |
+| 3 nearest neighbours | average the labels of the 3 closest inputs | learning without assuming linearity |
+| Ideal memoriser | posterior-weighted vote over a known finite set of functions | what a model that memorised its training functions should do |
+
+Derivations of the optimality claims: [`docs/BACKGROUND.md`](docs/BACKGROUND.md).
+
+---
+
+## 4. Models trained
+
+| Name | Layers | Width | Parameters | Steps | Trained on |
+|---|---:|---:|---:|---:|---|
+| main | 4 | 64 | 202,049 | 20,000 | noise-free functions |
+| noisy | 4 | 64 | 202,049 | 20,000 | labels with noise 0.5 |
+| depth1 | 1 | 64 | 52,097 | 12,000 | noise-free |
+| depth2 | 2 | 64 | 102,081 | 12,000 | noise-free |
+| pool4 … pool16384 | 3 | 48 | 86,401 | 10,000 | noisy, only 4 / 32 / 256 / 2,048 / 16,384 distinct functions |
+| plain, curriculum | 3 | 48 | 86,401 | 10,000 | noise-free, without and with a curriculum |
+
+All eleven checkpoints are in `results/checkpoints` (4.7 MB together), so every number below can be recomputed without retraining.
+
+---
