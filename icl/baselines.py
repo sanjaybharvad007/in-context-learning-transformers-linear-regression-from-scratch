@@ -42,3 +42,23 @@ def gradient_descent(x, y, steps: int, lr: float, normalise: bool = True):
     With normalise=True the step is lr divided by the largest eigenvalue of
     the examples' covariance, so any lr below 2 is stable for every prompt.
     """
+    def fit(xs, ys):
+        w = torch.zeros(xs.shape[0], xs.shape[2])
+        step = torch.full((xs.shape[0], 1), lr)
+        if normalise:
+            step = step / torch.linalg.matrix_norm(xs, ord=2).pow(2).div(xs.shape[1]).unsqueeze(-1)
+        for _ in range(steps):
+            residual = (xs * w.unsqueeze(1)).sum(-1) - ys
+            w = w - step * (xs * residual.unsqueeze(-1)).mean(1)
+        return w
+    return _each_prefix(x, y, fit)
+
+
+def nearest_neighbours(x, y, k: int = 3):
+    """Average the labels of the k closest earlier examples."""
+    out = torch.zeros_like(y)
+    for i in range(1, x.shape[1]):
+        dist = (x[:, :i] - x[:, i:i + 1]).norm(dim=-1)
+        idx = dist.topk(min(k, i), largest=False).indices
+        out[:, i] = y[:, :i].gather(1, idx).mean(1)
+    return out
