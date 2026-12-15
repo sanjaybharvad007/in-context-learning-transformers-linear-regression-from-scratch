@@ -57,3 +57,37 @@ def test_attention_equals_the_library_implementation():
 def test_hidden_states_has_one_entry_per_layer_plus_the_embedding():
     states = MODEL.hidden_states(X, Y)
     assert len(states) == 3 and all(s.shape == (5, 12, 32) for s in states)
+
+
+def test_shorter_prompts_give_the_same_predictions_as_a_prefix():
+    assert torch.allclose(MODEL(X[:, :3], Y[:, :3]), MODEL(X, Y)[:, :3], atol=1e-5)
+
+
+def test_save_and_load_round_trip(tmp_path):
+    MODEL.save(tmp_path / "m.pt", note="hello")
+    again, blob = Transformer.load(tmp_path / "m.pt")
+    assert blob["note"] == "hello" and again.config == CFG
+    assert torch.equal(again(X, Y), MODEL(X, Y))
+
+
+def test_training_reduces_the_loss():
+    task = LinearRegression(3)
+    cfg = Config(dim=3, max_examples=6, width=32, layers=2, heads=2)
+    model, log = train(task, cfg, 1000, batch=32, log_every=200)
+    assert log[-1]["loss"] < 0.9 * log[0]["loss"] and [e["step"] for e in log] == [200, 400, 600, 800, 1000]
+    assert not model.training
+
+
+def test_training_is_reproducible():
+    task = LinearRegression(3)
+    cfg = Config(dim=3, max_examples=6, width=16, layers=1, heads=2)
+    (_, a), (_, b), (_, c) = (train(task, cfg, 60, batch=16, log_every=30, seed=s) for s in (0, 0, 1))
+    assert a[-1]["loss"] == pytest.approx(b[-1]["loss"], rel=1e-5) and a[-1]["loss"] != c[-1]["loss"]
+
+
+def test_curriculum_starts_with_an_easier_problem():
+    task = LinearRegression(6)
+    cfg = Config(dim=6, max_examples=10, width=16, layers=1, heads=2)
+    _, plain = train(task, cfg, 40, batch=32, log_every=10)
+    _, easy = train(task, cfg, 40, batch=32, log_every=10, curriculum=True)
+    assert easy[0]["loss"] < 0.6 * plain[0]["loss"]          # two live dimensions instead of six
