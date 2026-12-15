@@ -69,3 +69,31 @@ class Transformer(nn.Module):
         y_tokens = torch.zeros_like(x)
         y_tokens[..., 0] = y
         return torch.stack([x, y_tokens], dim=2).reshape(b, 2 * n, d)
+
+    def hidden_states(self, x, y):
+        """The residual stream after the embedding and after every block: a list of (batch, 2n, width)."""
+        tokens = self.interleave(x, y)
+        h = self.read_in(tokens) + self.position[: tokens.shape[1]]
+        states = [h]
+        for block in self.blocks:
+            h = block(h)
+            states.append(h)
+        return states
+
+    def forward(self, x, y):
+        """Prediction of y_i from x_1, y_1, ..., x_i, for every i: (batch, n)."""
+        h = self.hidden_states(x, y)[-1]
+        return self.read_out(self.norm(h))[:, 0::2, 0]
+
+    def n_parameters(self):
+        return sum(p.numel() for p in self.parameters())
+
+    def save(self, path, **extra):
+        torch.save({"config": asdict(self.config), "state": self.state_dict(), **extra}, path)
+
+    @classmethod
+    def load(cls, path):
+        blob = torch.load(path, map_location="cpu", weights_only=False)
+        model = cls(Config(**blob["config"]))
+        model.load_state_dict(blob["state"])
+        return model.eval(), blob
