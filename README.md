@@ -24,3 +24,37 @@ About 1,200 lines including 44 tests. The largest model has 202,049 parameters a
 Everything is at toy scale: five dimensions, twelve examples, models of 50,000 to 200,000 parameters.
 
 ---
+
+## Contents
+
+1. [Summary of findings](#1-summary-of-findings)
+2. [The setup](#2-the-setup)
+3. [The learners it is compared with](#3-the-learners-it-is-compared-with)
+4. [Models trained](#4-models-trained)
+5. [Results](#5-results)
+6. [What did not work](#6-what-did-not-work)
+7. [Limitations](#7-limitations)
+8. [Reproducing](#8-reproducing)
+9. [Repository layout](#9-repository-layout)
+10. [Testing](#10-testing)
+11. [References](#11-references)
+
+---
+
+## 1. Summary of findings
+
+| # | Finding | Section |
+|---|---|---|
+| 1 | **Below five examples the transformer and least squares are indistinguishable**: 0.807 / 0.605 / 0.408 against 0.806 / 0.603 / 0.405. Each is the unavoidable error of knowing `k` of 5 directions. | §5.1 |
+| 2 | **At exactly five examples it is not exact.** Least squares solves the system (error 0); the transformer is at 0.081, then 0.031, 0.007, 0.005. It behaves like ridge regression with a small penalty, not like matrix inversion. | §5.1 |
+| 3 | **With noisy labels it matches the Bayes-optimal learner**, and at five examples, where least squares has an error above 1,000, it has 0.284 against the optimum's 0.277. | §5.2 |
+| 4 | **The algorithm depends on the training data.** The model trained without noise, shown noisy prompts, is 57% worse than the model trained with noise (0.447 against 0.284 at five examples). | §5.2 |
+| 5 | **It does not extrapolate in scale.** Inputs three times larger: error 0.189 instead of 0.005. Changing the *shape* of the inputs (unequal variances, one orthant) costs little. | §5.3 |
+| 6 | **One layer cannot do it** in this token format: its error never improves on what a single example gives (0.80). An input and its label are separate tokens, and a single layer has no second step in which to use a pair it has just assembled. | §5.4 |
+| 7 | **Depth moves the model along a line of algorithms.** The 2-layer model's predictions are closest to five steps of gradient descent; the 4-layer model's are closest to least squares (distance 0.006). | §5.4 |
+| 8 | **Memorising gives way to learning between 4 and 256 training functions.** With 4, the model matches an ideal memoriser on training functions (0.052 against 0.051) and is useless on new ones (1.34). With 256, its predictions on new functions are 5 times closer to ridge regression than to the memoriser. | §5.5 |
+| 9 | **The weights are not linearly readable.** Probes at every layer and position recover 0% to 13% of `w` at input tokens and at most 25% at label tokens. | §5.6 |
+| 10 | **Most of the remaining error is sensitivity to order.** Shuffling the examples changes the final prediction with variance 0.0044, when the total error is 0.0056. A true regression algorithm would not notice the order. | §5.6 |
+| 11 | **A curriculum did not help** at this size: final error 0.058 with, 0.030 without. | §5.7 |
+
+---
