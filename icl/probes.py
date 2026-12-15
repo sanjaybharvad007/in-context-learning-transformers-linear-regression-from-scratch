@@ -14,3 +14,26 @@ def fit_linear(features, targets, lam: float = 1e-3):
 def r_squared(pred, target):
     """Share of the variance of the targets that is explained, pooled over their coordinates."""
     return float(1.0 - ((pred - target) ** 2).sum() / ((target - target.mean(0)) ** 2).sum())
+
+
+@torch.no_grad()
+def weight_probe(model, task, n: int, train_prompts: int = 4000, test_prompts: int = 2000, seed: int = 99, at: str = "inputs"):
+    """For every layer and every position, fit a linear map from the residual
+    stream to the hidden weight vector w on one set of prompts and score it on
+    another. Returns r2[layer][position]; layer 0 is the embedding.
+
+    at="inputs" reads the x tokens (where predictions are made);
+    at="labels" reads the y tokens that follow them."""
+    offset = {"inputs": 0, "labels": 1}[at]
+    g = torch.Generator().manual_seed(seed)
+    x_tr, y_tr, w_tr = task.sample(train_prompts, n, g)
+    x_te, y_te, w_te = task.sample(test_prompts, n, g)
+    states_tr, states_te = model.hidden_states(x_tr, y_tr), model.hidden_states(x_te, y_te)
+    out = []
+    for h_tr, h_te in zip(states_tr, states_te):
+        row = []
+        for i in range(n):
+            probe = fit_linear(h_tr[:, 2 * i + offset], w_tr)
+            row.append(r_squared(probe(h_te[:, 2 * i + offset]), w_te))
+        out.append(row)
+    return out
