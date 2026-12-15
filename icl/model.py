@@ -46,3 +46,26 @@ class Block(nn.Module):
         self.norm1, self.norm2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.attention = Attention(width, heads)
         self.mlp = nn.Sequential(nn.Linear(width, 4 * width), nn.GELU(), nn.Linear(4 * width, width))
+
+    def forward(self, h):
+        h = h + self.attention(self.norm1(h))
+        return h + self.mlp(self.norm2(h))
+
+
+class Transformer(nn.Module):
+    def __init__(self, config: Config):
+        super().__init__()
+        self.config = config
+        self.read_in = nn.Linear(config.dim, config.width)
+        self.position = nn.Parameter(0.02 * torch.randn(2 * config.max_examples, config.width))
+        self.blocks = nn.ModuleList(Block(config.width, config.heads) for _ in range(config.layers))
+        self.norm = nn.LayerNorm(config.width)
+        self.read_out = nn.Linear(config.width, 1)
+
+    @staticmethod
+    def interleave(x, y):
+        """(batch, n, dim) and (batch, n) -> (batch, 2n, dim): x_1, y_1, x_2, y_2, ..."""
+        b, n, d = x.shape
+        y_tokens = torch.zeros_like(x)
+        y_tokens[..., 0] = y
+        return torch.stack([x, y_tokens], dim=2).reshape(b, 2 * n, d)
