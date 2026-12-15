@@ -307,3 +307,35 @@ docs/
 ```
 
 ---
+
+## 10. Testing
+
+- **Causality**: for every position, changing that example's label or any later token leaves the prediction unchanged; changing an earlier label changes it. The same test is applied to every baseline.
+- **Attention** equals PyTorch's `scaled_dot_product_attention` with a causal mask; attention weights sum to one and are zero above the diagonal.
+- **Parameter count** equals a hand count.
+- **Least squares** is exact from 5 noise-free examples, and before that its error is `(5 − k)/5` within 0.04.
+- **Ridge** equals its closed form; with the penalty set to the noise variance it beats four other penalties and least squares.
+- **Least squares under noise** peaks at 5 examples.
+- **Gradient descent**: one unnormalised step equals scaled averaging; many steps converge to least squares; the normalised version never diverges, even with inputs four times larger.
+- **Ideal memoriser**: reaches the noise floor on pool functions and is wrong on others.
+- **Tasks**: moments of inputs, weights and noise; pools are fixed by their seed; each shift does what it says.
+- **Probes**: a linear map is recovered exactly; nothing can be read at the first token or from the embedding.
+- **Training**: the loss falls; the same seed gives the same run; a curriculum starts from a lower loss.
+- **Pipeline**: every configured model trains and evaluates end to end at toy size; values that do not depend on the model (least squares, the noise floor) come out right; the shipped checkpoints match the configuration.
+
+---
+
+## 11. References
+
+- Garg, Tsipras, Liang, Valiant. *What Can Transformers Learn In-Context? A Case Study of Simple Function Classes.* NeurIPS 2022.
+- Akyürek, Schuurmans, Andreas, Ma, Zhou. *What Learning Algorithm Is In-Context Learning? Investigations with Linear Models.* ICLR 2023.
+- von Oswald, Niklasson, Randazzo, Sacramento, Mordvintsev, Zhmoginov, Vladymyrov. *Transformers Learn In-Context by Gradient Descent.* ICML 2023.
+- Raventós, Paul, Chen, Ganguli. *Pretraining Task Diversity and the Emergence of Non-Bayesian In-Context Learning for Regression.* NeurIPS 2023.
+- Bai, Chen, Wang, Xiong, Mei. *Transformers as Statisticians: Provable In-Context Learning with In-Context Algorithm Selection.* NeurIPS 2023.
+- Belkin, Hsu, Ma, Mandal. *Reconciling Modern Machine-Learning Practice and the Classical Bias-Variance Trade-off.* PNAS 2019. (Double descent.)
+- Vaswani et al. *Attention Is All You Need.* NeurIPS 2017.
+- Brown et al. *Language Models are Few-Shot Learners.* NeurIPS 2020.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
