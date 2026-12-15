@@ -30,3 +30,33 @@ def test_order_sensitivity_is_zero_for_a_learner_that_ignores_order():
     assert var < 1e-8 and err < 1e-8
     var, _ = evaluate.order_sensitivity(MODEL, TASK, 8, prompts=100, shuffles=5)
     assert var > 1e-6                    # an untrained transformer has positional embeddings, so order matters
+
+
+def test_an_outlier_wrecks_least_squares():
+    out = evaluate.outlier_response(MODEL, TASK, 8, prompts=500)
+    clean, dirty = out["least squares"]
+    assert clean < 1e-6 and dirty > 1.0
+    assert set(out) == {"transformer", "least squares"}
+
+
+def test_linear_fit_recovers_a_linear_map():
+    g = torch.Generator().manual_seed(1)
+    f = torch.randn(500, 6, generator=g)
+    t = f @ torch.randn(6, 3, generator=g) + 2.0
+    probe = probes.fit_linear(f[:400], t[:400], lam=1e-8)
+    assert probes.r_squared(probe(f[400:]), t[400:]) > 0.9999
+    assert probes.r_squared(torch.zeros(100, 3) + t[400:].mean(0), t[400:]) == pytest.approx(0.0, abs=1e-5)
+
+
+def test_weight_probe_shape_and_the_information_bound():
+    r2 = probes.weight_probe(MODEL, TASK, 8, train_prompts=600, test_prompts=300)
+    assert len(r2) == 3 and all(len(row) == 8 for row in r2)
+    assert max(r2[0]) < 0.05             # the embedding of an x token alone says nothing about w
+    assert r2[0][0] < 0.05 and r2[2][0] < 0.05          # and neither does anything at the first token
+    at_labels = probes.weight_probe(MODEL, TASK, 8, train_prompts=600, test_prompts=300, at="labels")
+    assert len(at_labels) == 3 and at_labels != r2
+
+
+def test_attention_shares_are_fractions():
+    shares = probes.attention_to_labels(MODEL, TASK, 8, prompts=50)
+    assert len(shares) == 2 and all(0.0 < s < 1.0 for s in shares)
