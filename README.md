@@ -106,3 +106,33 @@ Derivations of the optimality claims: [`docs/BACKGROUND.md`](docs/BACKGROUND.md)
 All eleven checkpoints are in `results/checkpoints` (4.7 MB together), so every number below can be recomputed without retraining.
 
 ---
+
+## 5. Results
+
+Full tables: [`results/tables.md`](results/tables.md).
+
+### 5.1 Learning a function from the prompt
+
+The figure at the top. Error after seeing `k` examples:
+
+| Learner | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 11 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Transformer | 1.015 | 0.807 | 0.605 | 0.408 | 0.221 | 0.081 | 0.031 | 0.007 | 0.005 |
+| Least squares | 1.015 | 0.806 | 0.603 | 0.405 | 0.208 | 0.000 | 0.000 | 0.000 | 0.000 |
+| Ridge, penalty 0.1 | 1.015 | 0.806 | 0.606 | 0.411 | 0.234 | 0.097 | 0.037 | 0.005 | 0.001 |
+| 5 gradient steps | 1.015 | 0.806 | 0.628 | 0.482 | 0.373 | 0.306 | 0.238 | 0.167 | 0.103 |
+| 1 gradient step | 1.015 | 1.353 | 0.832 | 0.691 | 0.583 | 0.550 | 0.517 | 0.473 | 0.457 |
+| 3 nearest neighbours | 1.015 | 2.009 | 1.527 | 1.366 | 1.050 | 0.912 | 0.811 | 0.662 | 0.584 |
+
+- **The straight line from 1.0 down to 0.2 is information, not skill.** With `k` examples in 5 dimensions, `k` directions of `w` are known and `5 − k` are not; the best possible error is `(5 − k)/5`. The transformer sits on that line.
+- **The corner at five examples is where it falls short.** Exactly determined systems need exact arithmetic. The model's curve from there on is almost the curve of ridge regression with penalty 0.1: a smoothed solution.
+- **It is far better than anything gradient-descent-like at this depth**: five full gradient steps are at 0.103 after 11 examples, the model at 0.005.
+
+A run on one prompt, from `examples/in_context_demo.py`:
+
+```
+examples seen   true y   transformer   least squares
+            5    -1.53         -1.32           -1.53
+            8    -0.44         -0.46           -0.44
+           11    -1.62         -1.68           -1.62
+```
