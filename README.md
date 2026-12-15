@@ -279,3 +279,31 @@ python3 experiments/train_models.py       # optional: retrain all eleven, about 
 Evaluation is seeded and reproduces exactly from the saved checkpoints. Retraining will give slightly different models on different hardware or PyTorch versions.
 
 ---
+
+## 9. Repository layout
+
+```
+icl/
+  tasks.py       prompt distributions, task pools, distribution shifts
+  model.py       the transformer, attention written out
+  train.py       training loop with optional curriculum
+  baselines.py   least squares, ridge, gradient descent, nearest neighbours, ideal memoriser
+  evaluate.py    error curves, agreement between learners, order and outlier tests
+  probes.py      linear probes and attention statistics
+experiments/
+  train_models.py  trains the eleven models
+  run_all.py       all evaluations
+scripts/
+  report.py      figures and tables
+examples/        a short demonstration
+tests/           44 tests
+results/
+  checkpoints/   the trained models
+  figures/, tables.md, results.json
+docs/
+  BACKGROUND.md      why each baseline is optimal where it is
+  DESIGN.md          implementation notes
+  EXPERIMENT_LOG.md  what was tried, in order
+```
+
+---
