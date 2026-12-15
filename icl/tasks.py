@@ -35,3 +35,23 @@ class LinearRegression:
         if self.pool is not None:
             return self.pool[torch.randint(len(self.pool), (batch,), generator=g)] * self.w_scale
         return self._fresh_w(batch, g) * self.w_scale
+
+    def sample_x(self, batch, n, g):
+        x = torch.randn(batch, n, self.dim, generator=g)
+        if self.skew:
+            sd = 1.0 / torch.arange(1, self.dim + 1)
+            x = x * sd * (self.dim / (sd ** 2).sum()).sqrt()
+        if self.orthant:
+            signs = torch.randint(2, (batch, 1, self.dim), generator=g) * 2.0 - 1.0
+            x = x.abs() * signs
+        return x * self.x_scale
+
+    def sample(self, batch: int, n: int, g=None):
+        """Returns x (batch, n, dim), y (batch, n), w (batch, dim)."""
+        g = g or torch.Generator().manual_seed(torch.seed())
+        w = self.sample_w(batch, g)
+        x = self.sample_x(batch, n, g)
+        y = torch.einsum("bnd,bd->bn", x, w)
+        if self.noise > 0:
+            y = y + self.noise * torch.randn(batch, n, generator=g)
+        return x, y, w
