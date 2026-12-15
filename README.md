@@ -207,3 +207,32 @@ So far every training prompt had a new `w`. Now `w` is drawn from a fixed pool. 
 - **Pool of 32: already mostly regression.** It gives up accuracy on its own training functions (0.127, where memorising would give 0.052) and is 2.4 times better than the memoriser on new ones. With 86,401 parameters it could have stored 32 vectors of 5 numbers many times over. It did not.
 - **Pool of 256 and beyond: no further change.** The model's behaviour on new functions is the same whether it saw 256 or 16,384.
 - **These small models stop at 0.15, not at ridge's 0.113.** They have 3 layers and 10,000 steps; the gap is the model, not the data.
+
+### 5.6 Inside the model
+
+![Linear probes](results/figures/fig6_probe.png)
+
+**Probes.** For every layer and position, fit a linear map from the residual stream to `w` on 4,000 prompts and test it on 1,000 others.
+
+| Read at | Best layer | 1 seen | 5 seen | 8 seen | 11 seen |
+|---|---|---:|---:|---:|---:|
+| Input tokens | after layer 4 | 0.02 | 0.06 | 0.12 | 0.12 |
+| Label tokens | after layer 4 | 0.12 | 0.09 | 0.12 | 0.25 |
+| What least squares knows | | 0.21 | 1.00 | 1.00 | 1.00 |
+
+The model predicts `w·x` to within 0.5% after 11 examples, which requires knowing `w`, and a linear probe finds almost none of it. Either `w` is stored non-linearly, or it is never assembled at one position at all and the prediction is computed by attention across the examples each time. This experiment cannot tell which.
+
+**Attention.** In layer 2, inputs give 67% of their attention to label tokens; in the other layers about half (which is the share of label tokens in the sequence, so no preference).
+
+**Order.** Shuffling the 11 examples before the final input changes the prediction with variance 0.0044; the error is 0.0056. So about four fifths of what separates the model from an exact solver is that it treats the examples as a sequence, not a set.
+
+**One wrong label.** Replace one label by 10. Least squares: error 1.94. Transformer: 0.77. Both are ruined; the transformer less so, which fits the picture of a regularised solver.
+
+### 5.7 Training
+
+![Training curves](results/figures/fig7_training.png)
+
+- **Depth changes how far training gets**, not just how fast: one layer plateaus at 4.1, two at 1.9, four at 1.32 (least squares would average 1.25 over the 12 positions).
+- **Curriculum.** Starting with 2 live dimensions and 4 examples and growing both over the first half of training gave a lower loss early (the problem is easier) and no advantage at the end: error after 11 examples 0.058 against 0.030 without it. Garg et al. found a curriculum important for 20 dimensions and much larger models. At 5 dimensions there is no plateau to escape.
+
+---
