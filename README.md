@@ -236,3 +236,46 @@ The model predicts `w·x` to within 0.5% after 11 examples, which requires knowi
 - **Curriculum.** Starting with 2 live dimensions and 4 examples and growing both over the first half of training gave a lower loss early (the problem is easier) and no advantage at the end: error after 11 examples 0.058 against 0.030 without it. Garg et al. found a curriculum important for 20 dimensions and much larger models. At 5 dimensions there is no plateau to escape.
 
 ---
+
+## 6. What did not work
+
+- **The probe found nothing.** I expected to show `w` appearing layer by layer. The result is the opposite and is reported as such (§5.6). I also tried reading at label tokens instead of input tokens; slightly more, still little.
+- **The 1-layer model was supposed to reproduce one step of gradient descent**, following the theory. It did not get close (0.80 against 0.457), and the reason is the token format, not the training (§5.4).
+- **The curriculum did not help** (§5.7).
+- **My gradient-descent baseline diverged.** With a fixed step size, five steps on a single example gave an error of 21,959: one example has a large top eigenvalue and the iteration blew up. The step is now divided by the largest eigenvalue of each prefix, and a test checks it cannot diverge.
+- **A test of "training reduces the loss" failed** at 300 steps: the loss sits near its starting value for hundreds of steps before moving. The test now trains for 1,000.
+- **I slowed my own training.** Running the test suite while two models trained oversubscribed the two cores; a 17-second suite did not finish in 10 minutes and the main models took 19 minutes instead of about 12. Training times in this README are therefore pessimistic.
+- **The first plan was 8 dimensions and 24 examples.** At 83 ms per step on this CPU, eleven models would have taken hours. Everything was scaled to 5 dimensions and 12 examples.
+
+---
+
+## 7. Limitations
+
+- **Toy scale.** Five dimensions, twelve examples, at most 202,049 parameters and 20,000 steps. The original study used 20 dimensions and models 100 times larger. The transition points here (pool size, depth) will not be the same at scale.
+- **One training run per configuration.** No repeated seeds, so differences such as curriculum against none (0.058 against 0.030) are single observations.
+- **One function class.** Linear functions only; no sparse linear, decision-tree or neural-network function classes.
+- **Under-trained small models.** The 3-layer pool models stop at 0.15 where 0.113 is possible; conclusions about them are about direction, not level.
+- **Probing is linear and at single positions.** A negative result from a linear probe does not show the information is absent.
+- **No causal analysis.** Nothing here ablates or patches heads; "behaves like ridge regression" is a statement about outputs, not mechanism.
+- **Distance to an algorithm is not identity with it.** A model can match a learner's predictions on this distribution and differ elsewhere, as §5.3 shows.
+- **Nothing here is about language models directly.** It is a controlled analogue.
+
+---
+
+## 8. Reproducing
+
+Requirements: Python 3.10 or later, PyTorch (CPU is enough), NumPy, Matplotlib, pytest.
+
+```bash
+pip install -r requirements.txt
+python3 -m pytest -q                      # 44 tests, about 20 seconds
+python3 experiments/run_all.py            # evaluates the saved models, about 1 minute
+python3 scripts/report.py
+python3 examples/in_context_demo.py
+
+python3 experiments/train_models.py       # optional: retrain all eleven, about 35 minutes on two cores
+```
+
+Evaluation is seeded and reproduces exactly from the saved checkpoints. Retraining will give slightly different models on different hardware or PyTorch versions.
+
+---
