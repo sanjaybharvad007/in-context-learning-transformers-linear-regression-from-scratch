@@ -21,3 +21,17 @@ class LinearRegression:
     skew: bool = False        # x coordinates get standard deviations 1, 1/2, 1/3, ... (rescaled to the same total variance)
     orthant: bool = False     # every x in a prompt lies in one random orthant
     pool_seed: int = 0
+
+    def __post_init__(self):
+        self.pool = None
+        if self.n_tasks is not None:
+            g = torch.Generator().manual_seed(self.pool_seed)
+            self.pool = self._fresh_w(self.n_tasks, g)
+
+    def _fresh_w(self, n, g):
+        return torch.randn(n, self.dim, generator=g)
+
+    def sample_w(self, batch, g):
+        if self.pool is not None:
+            return self.pool[torch.randint(len(self.pool), (batch,), generator=g)] * self.w_scale
+        return self._fresh_w(batch, g) * self.w_scale
