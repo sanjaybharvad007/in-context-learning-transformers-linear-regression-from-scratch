@@ -66,3 +66,79 @@ def fig_noisy():
     ax.set_ylim(0, 2.0)
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
     save(fig, "fig2_noisy_labels.png")
+
+
+def fig_shift():
+    rows = R["shift"]
+    fig, ax = plt.subplots(figsize=(9.5, 4.2))
+    y = np.arange(len(rows))[::-1]
+    ax.barh(y + 0.2, [r["transformer"] for r in rows], 0.38, color=BLUE, label="transformer")
+    ax.barh(y - 0.2, [r["3 nearest neighbours"] for r in rows], 0.38, color=REF, label="3 nearest neighbours")
+    for yi, r in zip(y, rows):
+        ax.text(r["transformer"], yi + 0.2, f" {r['transformer']:.3f}", va="center", fontsize=8)
+        ax.text(r["3 nearest neighbours"], yi - 0.2, f" {r['3 nearest neighbours']:.2f}", va="center", fontsize=8)
+    ax.set_yticks(y, [r["shift"] for r in rows])
+    ax.set_xlabel(f"error after {N - 1} examples ÷ error of answering zero (least squares: 0 in every row)")
+    ax.set_title("Prompts unlike the training prompts")
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="lower right")
+    save(fig, "fig3_distribution_shift.png")
+
+
+def fig_depth():
+    d = R["depth"]
+    colors = {"1 layer": YELLOW, "2 layers": AQUA, "4 layers": BLUE}
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.3))
+    for label, v in d.items():
+        line(axes[0], v["error"], label, colors[label])
+    line(axes[0], R["clean"]["least squares"], "least squares", ORANGE, ls=":")
+    line(axes[0], R["clean"]["1 gradient step"], "1 gradient step", REF, ls=":")
+    axes[0].set_title("Error by depth")
+    axes[0].set_ylabel("squared error ÷ error of answering zero")
+    axes[0].legend(loc="upper right", fontsize=8.5)
+    labels = list(d)
+    x = np.arange(len(labels))
+    tail = slice(N - 4, N)
+    for i, (other, color) in enumerate((("1 gradient step", REF), ("5 gradient steps", AQUA), ("least squares", ORANGE))):
+        vals = [float(np.mean(d[l]["distance"][other][tail])) for l in labels]
+        axes[1].bar(x + (i - 1) * 0.27, vals, 0.25, color=color, label=f"distance to {other}")
+        for xi, v in zip(x + (i - 1) * 0.27, vals):
+            axes[1].text(xi, v, f"{v:.3f}", ha="center", va="bottom", fontsize=8)
+    axes[1].set_xticks(x, labels)
+    axes[1].set_title(f"Whose predictions does the model match? (last 4 positions)")
+    axes[1].set_ylabel("mean squared difference in predictions ÷ dimension")
+    axes[1].grid(axis="x", visible=False)
+    axes[1].legend(loc="upper right", fontsize=8.5)
+    axes[0].set_xlabel(XLABEL)
+    save(fig, "fig4_depth.png")
+
+
+def fig_diversity():
+    rows = R["diversity"]
+    x = [str(r["tasks"]) for r in rows]
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.2), sharey=True)
+    for ax, key, title in ((axes[0], "new_tasks", "Functions never seen in training"), (axes[1], "training_tasks", "Functions from the training pool")):
+        ax.plot(x, [r[key]["memoriser"] for r in rows], color=ORANGE, lw=2, marker="o", ms=5, mec="white", label="ideal memoriser of the pool")
+        ax.plot(x, [r[key]["ridge"] for r in rows], color=INK, lw=2, ls=":", marker="o", ms=5, mec="white", label="ridge regression")
+        ax.plot(x, [r[key]["transformer"] for r in rows], color=BLUE, lw=2.6, marker="o", ms=5, mec="white", label="transformer")
+        ax.set_title(title)
+        ax.set_xlabel("number of different functions in the training pool")
+    axes[0].set_ylabel(f"error after {N - 4} to {N - 1} examples ÷ error of zero")
+    axes[0].set_ylim(bottom=0)
+    axes[1].legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
+    save(fig, "fig5_task_diversity.png")
+
+
+def fig_probe():
+    r2 = np.array(R["probe"])
+    fig, ax = plt.subplots(figsize=(8, 4.3))
+    shades = [REF, YELLOW, AQUA, LIGHTBLUE, BLUE, INK]
+    for layer, row in enumerate(r2):
+        ax.plot(SEEN, row, color=shades[layer % len(shades)], lw=2, marker="o", ms=4, mec="white", label="embedding" if layer == 0 else f"after layer {layer}")
+    ax.plot(SEEN, R["probe_ceiling"], color=ORANGE, lw=2, ls=":", label="what least squares knows")
+    ax.set_xlabel(XLABEL)
+    ax.set_ylabel("share of the hidden weights a linear probe recovers")
+    ax.set_title("Reading the hidden function out of the activations")
+    ax.set_ylim(-0.05, 1.05)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
+    save(fig, "fig6_probe.png")
