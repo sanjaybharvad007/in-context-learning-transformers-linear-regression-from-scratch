@@ -136,3 +136,40 @@ examples seen   true y   transformer   least squares
             8    -0.44         -0.46           -0.44
            11    -1.62         -1.68           -1.62
 ```
+
+### 5.2 Noisy labels
+
+![Noisy labels](results/figures/fig2_noisy_labels.png)
+
+Labels now carry noise of standard deviation 0.5. Fitting the examples exactly is the wrong thing to do; the Bayes-optimal predictor is ridge regression with penalty 0.25.
+
+| Learner | 0 | 2 | 4 | 5 | 6 | 8 | 11 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Transformer trained with noise | 1.077 | 0.688 | 0.390 | 0.284 | 0.218 | 0.144 | 0.110 |
+| Ridge (Bayes-optimal) | 1.075 | 0.685 | 0.383 | 0.277 | 0.208 | 0.137 | 0.095 |
+| Least squares | 1.075 | 0.697 | 1.311 | 1,147 | 1.224 | 0.167 | 0.099 |
+| Transformer trained without noise | 1.075 | 0.694 | 0.487 | 0.447 | 0.338 | 0.201 | 0.176 |
+
+- **Least squares explodes at five examples.** A square system is solved exactly, noise included, and when the system is nearly singular the solution is enormous. This is the peak of "double descent".
+- **The transformer has no such peak.** Nobody told it about ridge regression or the noise level. It was trained on noisy prompts with a squared-error loss, and the predictor that minimises that loss is the Bayes-optimal one. Its predictions differ from ridge regression's by 0.002 to 0.017 (mean squared, same units).
+- **The noise-free model is in between**: no explosion, but clearly worse than the model trained for the job. What a transformer does in context is a property of its training distribution.
+
+### 5.3 Prompts unlike the training prompts
+
+![Distribution shift](results/figures/fig3_distribution_shift.png)
+
+The main model, after 11 examples. Each row is divided by its own "answer zero" error, so rows are comparable. Least squares is exact in every row.
+
+| Prompt distribution | Transformer | 3 nearest neighbours |
+|---|---:|---:|
+| As trained | 0.005 | 0.57 |
+| Inputs × 0.5 | 0.009 | 0.57 |
+| Inputs × 2 | 0.043 | 0.57 |
+| Inputs × 3 | 0.189 | 0.57 |
+| Weights × 0.5 | 0.009 | 0.57 |
+| Weights × 2 | 0.025 | 0.57 |
+| Weights × 3 | 0.115 | 0.57 |
+| Unequal input variances | 0.013 | 0.42 |
+| All inputs in one orthant | 0.011 | 0.21 |
+
+Linear regression is scale-free: double the inputs and the same algorithm gives the same relative error. The transformer's version is not. It has learned a procedure that works for numbers of the size it saw. Changes that keep the scale and alter the geometry are handled two to three times worse than the training distribution, which is still good.
