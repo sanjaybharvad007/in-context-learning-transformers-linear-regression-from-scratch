@@ -173,3 +173,37 @@ The main model, after 11 examples. Each row is divided by its own "answer zero" 
 | All inputs in one orthant | 0.011 | 0.21 |
 
 Linear regression is scale-free: double the inputs and the same algorithm gives the same relative error. The transformer's version is not. It has learned a procedure that works for numbers of the size it saw. Changes that keep the scale and alter the geometry are handled two to three times worse than the training distribution, which is still good.
+
+### 5.4 Depth
+
+![Depth](results/figures/fig4_depth.png)
+
+| Model | 1 seen | 3 | 5 | 8 | 11 | Nearest learner (distance) |
+|---|---:|---:|---:|---:|---:|---|
+| 1 layer | 0.811 | 0.823 | 0.806 | 0.791 | 0.805 | 1 gradient step (0.232) |
+| 2 layers | 0.811 | 0.469 | 0.284 | 0.151 | 0.123 | 5 gradient steps (0.072) |
+| 4 layers | 0.807 | 0.408 | 0.081 | 0.007 | 0.005 | least squares (0.006) |
+
+- **One layer learns to use one example and stops.** Theory says a single attention layer can implement one step of gradient descent, which would reach 0.457. That result assumes each token carries an input *and* its label. Here they are separate tokens: attention must first move `yᵢ` next to `xᵢ`, and a second layer must then use the pair. With one layer there is no second step.
+- **Two layers land near gradient descent, four near least squares.** "Distance" is the mean squared difference between the model's predictions and the other learner's, over the last four positions. The 2-layer model is nearly twice as close to five gradient steps as to least squares; the 4-layer model is 20 times closer to least squares than to five gradient steps.
+
+Training-loss curves by depth are in the left panel of the figure in §5.7.
+
+### 5.5 How many training functions?
+
+![Task diversity](results/figures/fig5_task_diversity.png)
+
+So far every training prompt had a new `w`. Now `w` is drawn from a fixed pool. With a small pool the cheapest way to lower the loss is to memorise it. Labels are noisy, so "ridge" is the best possible on new functions and "ideal memoriser" the best possible on pool functions. Error at 8 to 11 examples:
+
+| Pool size | New functions: transformer | ridge | memoriser | Pool functions: transformer | memoriser | Distance to ridge | to memoriser |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 1.343 | 0.113 | 1.479 | 0.052 | 0.051 | 1.247 | 0.372 |
+| 32 | 0.250 | 0.113 | 0.599 | 0.127 | 0.052 | 0.135 | 0.333 |
+| 256 | 0.154 | 0.113 | 0.347 | 0.150 | 0.059 | 0.042 | 0.204 |
+| 2,048 | 0.150 | 0.113 | 0.204 | 0.146 | 0.077 | 0.038 | 0.100 |
+| 16,384 | 0.149 | 0.113 | 0.140 | 0.145 | 0.100 | 0.038 | 0.054 |
+
+- **Pool of 4: a lookup table.** On its four functions the model is as good as the ideal memoriser. On a new function it is worse than answering zero, because it confidently picks one of the four.
+- **Pool of 32: already mostly regression.** It gives up accuracy on its own training functions (0.127, where memorising would give 0.052) and is 2.4 times better than the memoriser on new ones. With 86,401 parameters it could have stored 32 vectors of 5 numbers many times over. It did not.
+- **Pool of 256 and beyond: no further change.** The model's behaviour on new functions is the same whether it saw 256 or 16,384.
+- **These small models stop at 0.15, not at ridge's 0.113.** They have 3 layers and 10,000 steps; the gap is the model, not the data.
